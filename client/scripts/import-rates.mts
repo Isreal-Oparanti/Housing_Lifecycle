@@ -14,7 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { poundsToPence, type AuthorityRate, type Source, type TaxYear } from "@truecost/core";
+import { normaliseParishName, poundsToPence, type AuthorityRate, type Source, type TaxYear } from "@truecost/core";
 import { readOdsSheet, readXlsxSheet, type Sheet } from "./lib/spreadsheet";
 
 interface SourceEntry {
@@ -32,6 +32,7 @@ interface Manifest {
   taxYear: TaxYear;
   england: SourceEntry;
   wales: SourceEntry;
+  englandParishes: SourceEntry;
 }
 
 /** Components may be off by a penny or two from the total because each is rounded separately. */
@@ -203,6 +204,61 @@ function importWales(rawDir: string, taxYear: TaxYear, entry: SourceEntry): Auth
   return rates;
 }
 
+/** England's total parish precepts for the year, from the workbook's own summary table. */
+const PARISH_SUMMARY_SHEET = "Summary_Table_2";
+
+/**
+ * Each parish's own Band D charge, keyed by billing authority and normalised name.
+ * Parishes that set no precept are kept as zero. Areas with Charter Trustees are listed
+ * separately: they are "unparished" in the postcode directory but can still carry a charge.
+ */
+function importParishes(rawDir: string, entry: SourceEntry) {
+  const file = readFileSync(join(rawDir, entry.file));
+  const sheet = readOdsSheet(file, entry.sheet);
+  const headerRow = headerRowIndex(sheet, "Parish Name");
+  const header = sheet[headerRow].map(normalise);
+  const year = "2026-27"; // update with each new parish file
+  const col = {
+    code: column(header, "ONS code", (h) => h.startsWith("ONS code")),
+    name: column(header, "Parish Name", (h) => h === "Parish Name"),
+    type: column(header, "Parish Type", (h) => h.startsWith("Parish Type")),
+    amount: column(header, "Amount precepted", (h) => h.startsWith("Amount precepted") && h.includes(year)),
+    bandD: column(header, "Band D", (h) => h.startsWith("Band D council tax") && h.includes(year)),
+  };
+
+  const parishes: Record<string, Record<string, number>> = {};
+  const duplicates = new Set<string>();
+  const charterTrusteeAreas = new Set<string>();
+  let total = 0;
+  for (const row of sheet.slice(headerRow + 1)) {
+    const code = row[col.code] ?? "";
+    const bandD = row[col.bandD];
+    if (!/^E0\d{7}$/.test(code) || bandD === undefined || bandD === "[z]" || bandD === "") continue;
+    total += componentPence(row[col.amount]);
+    if (normalise(row[col.type]).startsWith("Charter Trustee")) {
+      charterTrusteeAreas.add(code);
+      continue;
+    }
+    const key = normaliseParishName(row[col.name]);
+    const inArea = (parishes[code] ??= {});
+    if (key in inArea) duplicates.add(`${code}|${key}`);
+    inArea[key] = componentPence(bandD);
+  }
+  // Two parishes with the same name in one area can't be told apart, so neither is used.
+  for (const id of duplicates) {
+    const [code, key] = id.split("|");
+    delete parishes[code][key];
+  }
+
+  const summary = readOdsSheet(file, PARISH_SUMMARY_SHEET);
+  const aggregate = summary.find((row) => normalise(row[0] ?? "").startsWith("Aggregate of local precepts"));
+  const published = Number(aggregate?.[aggregate.length - 1]) * 1000 * 100;
+  if (!Number.isFinite(published) || Math.abs(total - published) > published * 0.001) {
+    throw new Error(`Parish precepts add up to ${total}p but the workbook's summary says ${published}p`);
+  }
+  return { parishes, charterTrusteeAreas: [...charterTrusteeAreas].sort(), duplicates: duplicates.size };
+}
+
 function main(): void {
   const taxYear = process.argv[2];
   if (!taxYear || !/^\d{4}-\d{2}$/.test(taxYear)) {
@@ -218,6 +274,7 @@ function main(): void {
   const wales = importWales(rawDir, manifest.taxYear, manifest.wales);
   const authorities = [...england, ...wales].sort((a, b) => a.gssCode.localeCompare(b.gssCode));
 
+  const parishData = importParishes(rawDir, manifest.englandParishes);
   const codes = new Set(authorities.map((a) => a.gssCode));
   if (codes.size !== authorities.length) throw new Error("Duplicate GSS codes in output");
 
@@ -230,6 +287,18 @@ function main(): void {
     authorities,
   };
   writeFileSync(outFile, `${JSON.stringify(output, null, 2)}\n`);
+
+  const unknown = Object.keys(parishData.parishes).filter((code) => !codes.has(code));
+  if (unknown.length > 0) throw new Error(`Parish data has unknown authority codes: ${unknown.join(", ")}`);
+  const parishOutput = {
+    taxYear: manifest.taxYear,
+    source: toSource(manifest.englandParishes),
+    charterTrusteeAreas: parishData.charterTrusteeAreas,
+    parishes: parishData.parishes,
+  };
+  writeFileSync(join(outDir, `parishes-${taxYear}.json`), `${JSON.stringify(parishOutput)}\n`);
+  const count = Object.values(parishData.parishes).reduce((n, area) => n + Object.keys(area).length, 0);
+  console.log(`Wrote ${count} parishes (${parishData.duplicates} ambiguous names skipped)`);
 
   console.log(`Wrote ${authorities.length} authorities (${england.length} England, ${wales.length} Wales) to ${outFile}`);
 }

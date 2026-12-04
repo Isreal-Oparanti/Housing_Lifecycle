@@ -7,6 +7,7 @@ export function authoritySummary(authority: AuthorityRate): AuthoritySummary {
     nation: authority.nation,
     areaBandD: authority.areaBandD,
     variesWithinArea: authority.variesWithinArea,
+    components: authority.components,
   };
 }
 
@@ -16,8 +17,23 @@ export function authoritySummary(authority: AuthorityRate): AuthoritySummary {
  * is the published average, labelled as an estimate rather than presented as
  * the bill.
  */
-export function bandDFigure(authority: AuthorityRate, knownUnparished = false): Sourced<Pence> {
-  const { bandD, exact } = bandDForPlace(authority, { knownUnparished });
+export function bandDFigure(
+  authority: AuthorityRate,
+  knownUnparished = false,
+  parish?: string,
+  parishBandD?: Pence,
+): Sourced<Pence> {
+  const { bandD, exact } = bandDForPlace(authority, { knownUnparished, parishBandD });
+  if (parish && parishBandD !== undefined) {
+    return {
+      value: bandD,
+      confidence: exact ? "official" : "estimated",
+      source: authority.source,
+      note: exact
+        ? `Includes ${parish}'s own parish charge.`
+        : `Includes ${parish}'s own parish charge. ${authority.name} also has special charges that differ by area, which are averaged.`,
+    };
+  }
   if (exact) {
     return {
       value: bandD,
@@ -34,6 +50,8 @@ export function bandDFigure(authority: AuthorityRate, knownUnparished = false): 
     value: bandD,
     confidence: "estimated",
     source: authority.source,
-    note: `Average for ${authority.name}. The exact charge depends on the ${local} the home is in.`,
+    note: parish
+      ? `This home is in ${parish}. We don't have that ${local}'s own charge yet, so we use an average for all of ${authority.name}. Your actual bill could be higher or lower.`
+      : `This uses an average ${local} charge for all of ${authority.name}. Your actual bill could be higher or lower.`,
   };
 }

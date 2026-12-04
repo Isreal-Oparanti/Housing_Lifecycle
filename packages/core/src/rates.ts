@@ -49,6 +49,22 @@ export interface AuthorityRate {
 }
 
 /**
+ * Comparable form of a parish name, so the postcode directory's "St. Mary's" matches the
+ * government table's "St Marys". Deliberately strict: an unmatched parish falls back to the
+ * average, which is safer than matching the wrong one.
+ */
+export function normaliseParishName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/['’.]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\bsaint\b/g, "st")
+    .trim()
+    .replace(/ (?:town|parish|community)$/, "");
+}
+
+/**
  * The Band D charge for a place inside an authority, and whether it is exact.
  *
  * The published figure is an average over the whole authority. It is exact when
@@ -59,14 +75,19 @@ export interface AuthorityRate {
  */
 export function bandDForPlace(
   authority: AuthorityRate,
-  place: { knownUnparished: boolean },
+  place: { knownUnparished: boolean; parishBandD?: Pence },
 ): { bandD: Pence; exact: boolean } {
+  const c = authority.components;
+  const withoutParish = c.billingAuthority + c.countyOrGla + c.police + c.fire + c.combinedAuthority;
+  // The parish's own charge. Special expenses are still only an average, so not exact if they apply.
+  if (place.parishBandD !== undefined) {
+    return { bandD: withoutParish + place.parishBandD, exact: !authority.hasSpecialExpenses };
+  }
   if (!authority.variesWithinArea) {
     return { bandD: authority.areaBandD, exact: true };
   }
   if (place.knownUnparished && !authority.hasSpecialExpenses) {
-    const c = authority.components;
-    return { bandD: c.billingAuthority + c.countyOrGla + c.police + c.fire + c.combinedAuthority, exact: true };
+    return { bandD: withoutParish, exact: true };
   }
   return { bandD: authority.areaBandD, exact: false };
 }

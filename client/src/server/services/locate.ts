@@ -9,7 +9,7 @@ import {
 } from "@truecost/core";
 import { PostcodeDirectoryUnavailable, type PostcodeDirectory } from "../adapters/postcodesIo";
 import { StreetDirectoryUnavailable, type MapBox, type RoadMatch, type StreetDirectory } from "../adapters/osNames";
-import { findAuthority, findAuthorityByName } from "../data/rates/index";
+import { findAuthority, findAuthorityByName, findParishCharge, hasCharterTrustees } from "../data/rates/index";
 import { authoritySummary, bandDFigure } from "./figures";
 
 const SUPPORTED_COUNTRIES = new Set(["England", "Wales"]);
@@ -236,9 +236,12 @@ export function createLocator(directory: PostcodeDirectory, streets?: StreetDire
       if (!authority) {
         return { status: "not_found", message: `We don't have council tax rates for ${record.adminDistrict} yet.` };
       }
-      const knownUnparished = record.parish?.endsWith("unparished area") ?? false;
-      if (record.parish && !knownUnparished) place.parish = record.parish;
-      return { status: "resolved", place, authority: authoritySummary(authority), bandD: bandDFigure(authority, knownUnparished) };
+      const unparished = record.parish?.endsWith("unparished area") ?? false;
+      if (record.parish && !unparished) place.parish = record.parish;
+      const parishBandD = place.parish ? findParishCharge(authority.gssCode, place.parish) : undefined;
+      if (parishBandD !== undefined) place.parishChargeKnown = true;
+      const knownUnparished = unparished && !hasCharterTrustees(authority.gssCode);
+      return { status: "resolved", place, authority: authoritySummary(authority), bandD: bandDFigure(authority, knownUnparished, place.parish, parishBandD) };
     }
 
     const record = await directory.outcode(parsed.outcode);

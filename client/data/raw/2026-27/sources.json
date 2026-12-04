@@ -19,5 +19,15 @@
     "fileUrl": "https://www.gov.wales/sites/default/files/statistics-and-research/2026-03/council-tax-levels-april-2026-march-2027-153478.xlsx",
     "licence": "Open Government Licence v3.0",
     "retrieved": "2026-10-11"
+  },
+  "englandParishes": {
+    "file": "england_parishes_2026-27.ods",
+    "sheet": "Parish_Level_Data",
+    "name": "Council Tax statistics for town and parish councils in England 2026 to 2027",
+    "publisher": "Ministry of Housing, Communities and Local Government",
+    "pageUrl": "https://www.gov.uk/government/statistical-data-sets/live-tables-on-council-tax",
+    "fileUrl": "https://assets.publishing.service.gov.uk/media/69f3415cab602a88957eef37/2026-27_Local_precepting_authorities_in_England.ods",
+    "licence": "Open Government Licence v3.0",
+    "retrieved": "2026-12-04"
   }
 }

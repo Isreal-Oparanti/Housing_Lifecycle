@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAuthority, rateTable } from "./index";
+import { findAuthority, findParishCharge, hasCharterTrustees, rateTable } from "./index";
 
 const { authorities, taxYear } = rateTable();
 
@@ -40,5 +40,21 @@ describe("2026-27 rates", () => {
 
   it("looks up codes case-insensitively", () => {
     expect(findAuthority(" e09000012 ")?.name).toBe("Hackney");
+  });
+});
+
+describe("2026-27 parish charges", () => {
+  it("has Stone's charge, whose 2025-26 value matched a real bill", () => {
+    expect(findParishCharge("E07000107", "Stone")).toBe(14147);
+  });
+
+  it("returns nothing for a name it can't match, or the wrong council", () => {
+    expect(findParishCharge("E07000107", "Not A Parish")).toBeUndefined();
+    expect(findParishCharge("E09000012", "Stone")).toBeUndefined();
+    expect(findParishCharge("E07000107", "constructor")).toBeUndefined();
+  });
+
+  it("knows where Charter Trustees charge unparished homes", () => {
+    expect(hasCharterTrustees("E07000107")).toBe(false);
   });
 });

@@ -26,6 +26,19 @@ of the website carries the required attributions.
   - council reorganisations change codes (e.g. Cumberland, North Yorkshire and Somerset in 2023).
     The import fails loudly if columns move.
 
+### Parish charges: England
+
+- **Publisher:** MHCLG, *Council Tax statistics for town and parish councils in England 2026 to 2027*
+  (sheet `Parish_Level_Data`), Open Government Licence v3.0.
+- **What we take:** each parish's own Band D charge (10,228 parishes, including those setting none),
+  and the areas with Charter Trustees.
+- **Matching:** the file has no ONS parish codes, so we match billing authority plus parish name
+  (`normaliseParishName`). A name we can't match keeps the labelled average. In a random sample of
+  50 English parishes on 4 December 2026, all matched.
+- **Check:** the importer stops if the parish precepts don't add up to the workbook's own total.
+- **Watch out for:** councils with "special expenses" still carry an averaged amount, so stay
+  estimates. Street and outward-code searches don't know the parish, so use the average.
+
 ### Council tax rates: Wales
 
 - **Publisher:** Welsh Government.
