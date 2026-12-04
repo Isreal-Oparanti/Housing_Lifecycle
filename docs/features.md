@@ -214,8 +214,9 @@ malformed in storage is dropped rather than trusted.
 - **Broad areas:** a hint like "London" alone covers only part of a long road, so a boundary can be
   missed. "Seven Sisters Road, London" shows Hackney only; with "N4" or "Finsbury Park" it correctly
   offers Hackney and Haringey.
-- **Parishes:** a street search can't tell which parish the home is in, so parished areas show an
-  estimate.
+- **Parishes:** a full postcode in an English parish uses that parish's own charge. Street and
+  outward-code searches can't tell the parish, and Welsh community councils aren't loaded, so those
+  show an average, labelled as an estimate.
 - **Not modelled:** council tax reduction schemes, other disregarded groups (apprentices, carers,
   care leavers), and Scottish water and sewerage charges.
 - **Speed:** a first street lookup takes 1.5–3 seconds. Repeat lookups are cached for 24 hours.

@@ -58,6 +58,8 @@ loaded, the API returns `isCurrentYear: false` from 1 April and the website warn
    - **England:** *Council Tax levels set by local authorities in England <year>*, the "Table 10 Local
      Authority Level Data" spreadsheet on gov.uk.
    - **Wales:** *Council Tax levels: April <year> to March <year+1>*, the XLSX on gov.wales.
+   - **England parishes:** *Council Tax statistics for town and parish councils*, on gov.uk's live
+     council tax tables page. The importer also needs the year in `importParishes` updating.
 2. Copy last year's `sources.json` into the new folder and update the file names, URLs and
    `retrieved` date.
 3. Run `npm run import:rates -- 2027-28`.

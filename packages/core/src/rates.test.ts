@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandDForPlace, taxYearFor, type AuthorityRate } from "./rates.ts";
+import { bandDForPlace, normaliseParishName, taxYearFor, type AuthorityRate } from "./rates.ts";
 
 describe("taxYearFor", () => {
   it.each([
@@ -49,5 +49,29 @@ describe("bandDForPlace", () => {
   it("is exact everywhere when nothing varies within the area", () => {
     const uniform = { ...leeds, variesWithinArea: false };
     expect(bandDForPlace(uniform, { knownUnparished: false })).toEqual({ bandD: 228373, exact: true });
+  });
+});
+
+describe("parish charges", () => {
+  it("uses the parish's own charge in place of the average", () => {
+    expect(bandDForPlace(leeds, { knownUnparished: false, parishBandD: 5000 })).toEqual({ bandD: 232151, exact: true });
+  });
+
+  it("treats a parish that sets no precept as exact, not unknown", () => {
+    expect(bandDForPlace(leeds, { knownUnparished: false, parishBandD: 0 })).toEqual({ bandD: 227151, exact: true });
+  });
+
+  it("stays an estimate where special expenses are averaged", () => {
+    const special = { ...leeds, hasSpecialExpenses: true };
+    expect(bandDForPlace(special, { knownUnparished: false, parishBandD: 5000 }).exact).toBe(false);
+  });
+
+  it.each([
+    ["St. Mary's", "st marys"],
+    ["Saint Marys", "st marys"],
+    ["Longfield & New Barn", "longfield and new barn"],
+    ["Broadstone Town", "broadstone"],
+  ])("normalises %j", (name, expected) => {
+    expect(normaliseParishName(name)).toBe(expected);
   });
 });

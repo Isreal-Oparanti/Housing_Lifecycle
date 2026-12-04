@@ -1,5 +1,6 @@
-import { taxYearFor, type AuthorityRate, type TaxYear } from "@truecost/core";
+import { normaliseParishName, taxYearFor, type AuthorityRate, type Pence, type TaxYear } from "@truecost/core";
 import rates2026To27 from "./2026-27.json" with { type: "json" };
+import parishes2026To27 from "./parishes-2026-27.json" with { type: "json" };
 
 interface RatesFile {
   taxYear: TaxYear;
@@ -9,6 +10,23 @@ interface RatesFile {
 // When a new year is imported, switch this to the new file. Keep old files for history.
 const latest = rates2026To27 as RatesFile;
 const byCode = new Map(latest.authorities.map((authority) => [authority.gssCode, authority]));
+
+const parishData = parishes2026To27 as {
+  parishes: Record<string, Record<string, Pence>>;
+  charterTrusteeAreas: string[];
+};
+
+/** A parish's own Band D charge (zero if it sets none), or undefined when we can't match it safely. */
+export function findParishCharge(gssCode: string, parishName: string): Pence | undefined {
+  const area = parishData.parishes[gssCode];
+  const key = normaliseParishName(parishName);
+  return area && Object.hasOwn(area, key) ? area[key] : undefined;
+}
+
+/** Areas where an unparished home can still pay a Charter Trustee charge. */
+export function hasCharterTrustees(gssCode: string): boolean {
+  return parishData.charterTrusteeAreas.includes(gssCode);
+}
 
 export interface RateTable {
   taxYear: TaxYear;

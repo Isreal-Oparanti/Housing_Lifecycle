@@ -4,6 +4,7 @@
  */
 import type { Nation } from "./bands.ts";
 import type { Pence } from "./money.ts";
+import type { AuthorityRate } from "./rates.ts";
 import type { Sourced } from "./provenance.ts";
 
 export interface AuthoritySummary {
@@ -13,6 +14,8 @@ export interface AuthoritySummary {
   /** Average Band D across the authority, all precepts included. */
   areaBandD: Pence;
   variesWithinArea: boolean;
+  /** The Band D charge split by who levies it. Absent on homes saved before this was added. */
+  components?: AuthorityRate["components"];
 }
 
 export interface Place {
@@ -31,6 +34,8 @@ export interface Place {
   precision: "postcode" | "outcode" | "street";
   /** Parish or Welsh community, when the postcode is inside one. */
   parish?: string;
+  /** True when the charge uses this parish's own figure rather than the council-wide average. */
+  parishChargeKnown?: boolean;
 }
 
 /** The short name to show for a place: "E8 3PN", "Navarino Road" or "E8". */

@@ -119,6 +119,19 @@ tax and bills.
 It's used in the header and footer, the browser tab icon, the iPhone home-screen icon and the
 link-preview image, which didn't exist before. See [brand.md](brand.md).
 
+## Parish charges (4 December)
+
+**Found by a real bill.** A 2025/26 Dartford bill (Stone parish, Band C) showed our parish figure was
+the Dartford average, £38.18 at Band C, against the £115.08 actually billed.
+
+**Fix:** load MHCLG's per-parish charges and use the home's own parish for full postcodes. The same
+publication's 2025/26 Stone figure matches the bill to the penny. For 2026/27 the home is £2,198.82 a
+year (£183.24 a month), where we had shown £175.94. Also:
+- unmatched parishes keep an average, now worded plainly;
+- Charter Trustee areas are no longer treated as having no local charge;
+- the results page shows the charge line by line;
+- Next.js upgraded to 16.4.6 after new security advisories.
+
 ## One app instead of two (6 November)
 
 The separate Express API was folded into the Next.js app (see

@@ -8,6 +8,8 @@ const postcodes: Record<string, PostcodeRecord> = {
   "E8 3PN": { postcode: "E8 3PN", country: "England", adminDistrict: "Hackney", adminDistrictCode: "E09000012", parish: "Hackney, unparished area" },
   "W1J 9LL": { postcode: "W1J 9LL", country: "England", adminDistrict: "Westminster", adminDistrictCode: "E09000033", parish: "Westminster, unparished area" },
   "LS1 6BA": { postcode: "LS1 6BA", country: "England", adminDistrict: "Leeds", adminDistrictCode: "E08000035", parish: "Leeds, unparished area" },
+  "DA9 9PU": { postcode: "DA9 9PU", country: "England", adminDistrict: "Dartford", adminDistrictCode: "E07000107", parish: "Stone" },
+  "OX16 9ZZ": { postcode: "OX16 9ZZ", country: "England", adminDistrict: "Cherwell", adminDistrictCode: "E07000177", parish: "Not A Real Parish" },
   "OX16 5EF": { postcode: "OX16 5EF", country: "England", adminDistrict: "Cherwell", adminDistrictCode: "E07000177", parish: "Banbury" },
   "CF10 1EP": { postcode: "CF10 1EP", country: "Wales", adminDistrict: "Cardiff", adminDistrictCode: "W06000015", parish: "Castle" },
   "EH1 1YZ": { postcode: "EH1 1YZ", country: "Scotland", adminDistrict: "City of Edinburgh", adminDistrictCode: "S12000036", parish: null },
@@ -49,13 +51,20 @@ describe("locate: full postcodes", () => {
     expect(result).toMatchObject({ status: "resolved", bandD: { value: 104955, confidence: "estimated" } });
   });
 
-  it("labels the Band D an estimate inside a parish and names the parish", async () => {
+  it("uses the parish's own charge and names the parish", async () => {
+    // Cherwell without parishes £2,468.56, plus Banbury's own £134.82
     const result = await locate("OX16 5EF");
     expect(result).toMatchObject({
       status: "resolved",
-      place: { parish: "Banbury" },
-      bandD: { value: 258296, confidence: "estimated" },
+      place: { parish: "Banbury", parishChargeKnown: true },
+      bandD: { value: 260338, confidence: "official" },
     });
+  });
+
+  it("falls back to a labelled average when the parish can't be matched", async () => {
+    const result = await locate("OX16 9ZZ");
+    expect(result).toMatchObject({ status: "resolved", bandD: { value: 258296, confidence: "estimated" } });
+    if (result.status === "resolved") expect(result.place.parishChargeKnown).toBeUndefined();
   });
 
   it("treats Welsh communities as varying", async () => {
@@ -69,6 +78,19 @@ describe("locate: full postcodes", () => {
 
   it("reports postcodes that don't exist", async () => {
     expect(await locate("ZZ1 1ZZ")).toMatchObject({ status: "not_found" });
+  });
+});
+
+describe("locate: parish charges", () => {
+  // Checked against a real 2025/26 Dartford bill, whose Stone Parish line matches the
+  // government table to the penny; these are the 2026/27 figures from the same tables.
+  it("uses Stone parish's own charge instead of the Dartford average", async () => {
+    const result = await locate("DA9 9PU");
+    expect(result).toMatchObject({
+      status: "resolved",
+      place: { parish: "Stone", parishChargeKnown: true },
+      bandD: { value: 247367, confidence: "official" },
+    });
   });
 });
 
